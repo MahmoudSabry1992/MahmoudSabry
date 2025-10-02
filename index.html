@@ -1,0 +1,1610 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة النماذج الديناميكية</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1e40af">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    <script src="js/database.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .loading-spinner { animation: spin 1s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .slide-up { animation: slideUp 0.3s ease-out; }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .hidden { display: none !important; }
+        .show { display: block !important; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Loading Screen -->
+    <div id="loadingScreen" class="fixed inset-0 bg-blue-600 flex items-center justify-center z-50">
+        <div class="text-center text-white">
+            <div class="loading-spinner w-16 h-16 border-4 border-white border-t-transparent rounded-full mx-auto mb-4"></div>
+            <h2 class="text-2xl font-bold mb-2">نظام إدارة النماذج</h2>
+            <p class="text-blue-100">جاري التحميل...</p>
+        </div>
+    </div>
+
+    <!-- Login Form -->
+    <div id="loginForm" class="hidden min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-600 to-blue-800">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-md fade-in">
+            <div class="text-center mb-8">
+                <div class="w-16 h-16 bg-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="file-text" class="w-8 h-8 text-white"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-gray-800 mb-2">تسجيل الدخول</h1>
+                <p class="text-gray-600">أدخل بيانات الدخول للمتابعة</p>
+            </div>
+            
+            <form id="loginFormElement" class="space-y-6">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">اسم المستخدم</label>
+                    <input type="text" id="username" required 
+                           class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">كلمة المرور</label>
+                    <input type="password" id="password" required 
+                           class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
+                </div>
+                
+                <button type="submit" 
+                        class="w-full bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 transition-colors font-medium">
+                    دخول
+                </button>
+            </form>
+            
+            <div id="loginError" class="hidden mt-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded-lg text-sm"></div>
+            
+            <div class="mt-6 text-center text-sm text-gray-600">
+                <p class="mb-2">بيانات تجريبية:</p>
+                <p><strong>الأدمن:</strong> admin / admin123</p>
+                <p><strong>المستخدم:</strong> user / user123</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div id="dashboard" class="hidden">
+        <!-- Header -->
+        <header class="bg-white shadow-sm border-b">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between items-center h-16">
+                    <div class="flex items-center">
+                        <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center ml-3">
+                            <i data-lucide="file-text" class="w-5 h-5 text-white"></i>
+                        </div>
+                        <h1 class="text-xl font-bold text-gray-900">نظام إدارة النماذج</h1>
+                    </div>
+                    
+                    <div class="flex items-center space-x-4 space-x-reverse">
+                        <span id="currentUser" class="text-sm text-gray-600"></span>
+                        <button id="logoutBtn" class="text-red-600 hover:text-red-800 transition-colors">
+                            <i data-lucide="log-out" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Navigation -->
+        <nav class="bg-gray-800 text-white">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex space-x-8 space-x-reverse">
+                    <button class="nav-btn px-3 py-4 text-sm font-medium hover:bg-gray-700 transition-colors border-b-2 border-transparent hover:border-blue-400" data-section="overview">
+                        <i data-lucide="home" class="w-4 h-4 inline ml-2"></i>
+                        نظرة عامة
+                    </button>
+                    <button class="nav-btn px-3 py-4 text-sm font-medium hover:bg-gray-700 transition-colors border-b-2 border-transparent hover:border-blue-400" data-section="forms" id="formsNavBtn">
+                        <i data-lucide="edit" class="w-4 h-4 inline ml-2"></i>
+                        إدارة النماذج
+                    </button>
+                    <button class="nav-btn px-3 py-4 text-sm font-medium hover:bg-gray-700 transition-colors border-b-2 border-transparent hover:border-blue-400" data-section="data-entry">
+                        <i data-lucide="plus-circle" class="w-4 h-4 inline ml-2"></i>
+                        إدخال البيانات
+                    </button>
+                    <button class="nav-btn px-3 py-4 text-sm font-medium hover:bg-gray-700 transition-colors border-b-2 border-transparent hover:border-blue-400" data-section="data-view">
+                        <i data-lucide="database" class="w-4 h-4 inline ml-2"></i>
+                        عرض البيانات
+                    </button>
+                    <button class="nav-btn px-3 py-4 text-sm font-medium hover:bg-gray-700 transition-colors border-b-2 border-transparent hover:border-blue-400" data-section="users" id="usersNavBtn">
+                        <i data-lucide="users" class="w-4 h-4 inline ml-2"></i>
+                        إدارة المستخدمين
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Content Area -->
+        <main class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+            <!-- Overview Section -->
+            <div id="overviewSection" class="section">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                    <div class="bg-white p-6 rounded-xl shadow-sm border">
+                        <div class="flex items-center">
+                            <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                                <i data-lucide="file-text" class="w-6 h-6 text-blue-600"></i>
+                            </div>
+                            <div class="mr-4">
+                                <p class="text-sm font-medium text-gray-600">النماذج المتاحة</p>
+                                <p id="formsCount" class="text-2xl font-bold text-gray-900">0</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white p-6 rounded-xl shadow-sm border">
+                        <div class="flex items-center">
+                            <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+                                <i data-lucide="database" class="w-6 h-6 text-green-600"></i>
+                            </div>
+                            <div class="mr-4">
+                                <p class="text-sm font-medium text-gray-600">إجمالي السجلات</p>
+                                <p id="recordsCount" class="text-2xl font-bold text-gray-900">0</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white p-6 rounded-xl shadow-sm border">
+                        <div class="flex items-center">
+                            <div class="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+                                <i data-lucide="users" class="w-6 h-6 text-purple-600"></i>
+                            </div>
+                            <div class="mr-4">
+                                <p class="text-sm font-medium text-gray-600">المستخدمين النشطين</p>
+                                <p id="usersCount" class="text-2xl font-bold text-gray-900">0</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white p-6 rounded-xl shadow-sm border">
+                        <div class="flex items-center">
+                            <div class="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center">
+                                <i data-lucide="wifi-off" class="w-6 h-6 text-orange-600"></i>
+                            </div>
+                            <div class="mr-4">
+                                <p class="text-sm font-medium text-gray-600">البيانات المحفوظة محلياً</p>
+                                <p id="offlineCount" class="text-2xl font-bold text-gray-900">0</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white p-6 rounded-xl shadow-sm border">
+                    <h3 class="text-lg font-semibold text-gray-900 mb-4">مرحباً بك في نظام إدارة النماذج الديناميكية</h3>
+                    <p class="text-gray-600 mb-4">هذا النظام يتيح لك إنشاء وإدارة النماذج بشكل ديناميكي مع دعم العمل بدون إنترنت.</p>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
+                        <div class="p-4 bg-blue-50 rounded-lg">
+                            <h4 class="font-medium text-blue-900 mb-2">للمديرين</h4>
+                            <ul class="text-sm text-blue-700 space-y-1">
+                                <li>• إنشاء وتعديل النماذج</li>
+                                <li>• إدارة المستخدمين</li>
+                                <li>• عرض جميع البيانات</li>
+                                <li>• تصدير التقارير</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="p-4 bg-green-50 rounded-lg">
+                            <h4 class="font-medium text-green-900 mb-2">للمستخدمين</h4>
+                            <ul class="text-sm text-green-700 space-y-1">
+                                <li>• إدخال البيانات</li>
+                                <li>• تعديل السجلات الخاصة</li>
+                                <li>• العمل بدون إنترنت</li>
+                                <li>• رفع الملفات</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Forms Management Section -->
+            <div id="formsSection" class="section hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold text-gray-900">إدارة النماذج</h2>
+                    <button id="createFormBtn" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
+                        <i data-lucide="plus" class="w-4 h-4 inline ml-2"></i>
+                        إنشاء نموذج جديد
+                    </button>
+                </div>
+                
+                <div id="formsList" class="space-y-4"></div>
+                
+                <!-- Form Builder Modal -->
+                <div id="formBuilderModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                    <div class="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto m-4">
+                        <div class="p-6 border-b">
+                            <div class="flex justify-between items-center">
+                                <h3 class="text-xl font-bold text-gray-900">بناء النموذج</h3>
+                                <button id="closeFormBuilder" class="text-gray-400 hover:text-gray-600">
+                                    <i data-lucide="x" class="w-6 h-6"></i>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="p-6">
+                            <div class="mb-6">
+                                <label class="block text-sm font-medium text-gray-700 mb-2">اسم النموذج</label>
+                                <input type="text" id="formName" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            </div>
+                            
+                            <div class="mb-6">
+                                <label class="block text-sm font-medium text-gray-700 mb-2">وصف النموذج</label>
+                                <textarea id="formDescription" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"></textarea>
+                            </div>
+                            
+                            <div class="mb-6">
+                                <div class="flex justify-between items-center mb-4">
+                                    <h4 class="text-lg font-medium text-gray-900">حقول النموذج</h4>
+                                    <button id="addFieldBtn" class="bg-green-600 text-white px-3 py-2 rounded-lg hover:bg-green-700 transition-colors text-sm">
+                                        <i data-lucide="plus" class="w-4 h-4 inline ml-1"></i>
+                                        إضافة حقل
+                                    </button>
+                                </div>
+                                
+                                <div id="formFields" class="space-y-4"></div>
+                            </div>
+                            
+                            <div class="flex justify-end space-x-4 space-x-reverse">
+                                <button id="cancelFormBuilder" class="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+                                    إلغاء
+                                </button>
+                                <button id="saveForm" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                                    حفظ النموذج
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Data Entry Section -->
+            <div id="dataEntrySection" class="section hidden">
+                <div class="mb-6">
+                    <h2 class="text-2xl font-bold text-gray-900 mb-4">إدخال البيانات</h2>
+                    
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">اختر النموذج</label>
+                        <select id="formSelector" class="w-full max-w-md px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            <option value="">-- اختر النموذج --</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div id="dataEntryForm" class="hidden bg-white p-6 rounded-xl shadow-sm border"></div>
+            </div>
+
+            <!-- Data View Section -->
+            <div id="dataViewSection" class="section hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold text-gray-900">عرض البيانات</h2>
+                    <div class="flex space-x-4 space-x-reverse">
+                        <select id="dataFormSelector" class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            <option value="">-- اختر النموذج --</option>
+                        </select>
+                        <button id="exportDataBtn" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors">
+                            <i data-lucide="download" class="w-4 h-4 inline ml-2"></i>
+                            تصدير CSV
+                        </button>
+                    </div>
+                </div>
+                
+                <div id="dataTable" class="bg-white rounded-xl shadow-sm border overflow-hidden"></div>
+            </div>
+
+            <!-- Users Management Section -->
+            <div id="usersSection" class="section hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold text-gray-900">إدارة المستخدمين</h2>
+                    <button id="addUserBtn" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
+                        <i data-lucide="user-plus" class="w-4 h-4 inline ml-2"></i>
+                        إضافة مستخدم
+                    </button>
+                </div>
+                
+                <div id="usersList" class="bg-white rounded-xl shadow-sm border overflow-hidden"></div>
+                
+                <!-- Add User Modal -->
+                <div id="addUserModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                    <div class="bg-white rounded-xl shadow-2xl w-full max-w-md m-4">
+                        <div class="p-6 border-b">
+                            <div class="flex justify-between items-center">
+                                <h3 class="text-xl font-bold text-gray-900">إضافة مستخدم جديد</h3>
+                                <button id="closeAddUser" class="text-gray-400 hover:text-gray-600">
+                                    <i data-lucide="x" class="w-6 h-6"></i>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="p-6">
+                            <form id="addUserForm" class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">اسم المستخدم</label>
+                                    <input type="text" id="newUsername" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                </div>
+                                
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">كلمة المرور</label>
+                                    <input type="password" id="newPassword" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                </div>
+                                
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">الاسم الكامل</label>
+                                    <input type="text" id="newFullName" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                </div>
+                                
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">نوع المستخدم</label>
+                                    <select id="newUserRole" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                        <option value="user">مستخدم عادي</option>
+                                        <option value="admin">مدير</option>
+                                    </select>
+                                </div>
+                                
+                                <div class="flex justify-end space-x-4 space-x-reverse pt-4">
+                                    <button type="button" id="cancelAddUser" class="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+                                        إلغاء
+                                    </button>
+                                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                                        إضافة المستخدم
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        // Global variables
+        let currentUser = null;
+        let currentForm = null;
+        let editingFormId = null;
+
+        // Egyptian Governorates Data
+        const egyptianGovernorates = {
+            "القاهرة": {
+                "إدارة شرق القاهرة": ["وحدة الأزبكية", "وحدة الموسكي", "وحدة الجمالية"],
+                "إدارة غرب القاهرة": ["وحدة الزمالك", "وحدة قصر النيل", "وحدة عابدين"],
+                "إدارة شمال القاهرة": ["وحدة الشرابية", "وحدة الساحل", "وحدة روض الفرج"],
+                "إدارة جنوب القاهرة": ["وحدة مصر القديمة", "وحدة السيدة زينب", "وحدة الخليفة"]
+            },
+            "الجيزة": {
+                "إدارة شرق الجيزة": ["وحدة الجيزة", "وحدة العجوزة", "وحدة الدقي"],
+                "إدارة غرب الجيزة": ["وحدة إمبابة", "وحدة الوراق", "وحدة شبرا الخيمة"],
+                "إدارة جنوب الجيزة": ["وحدة الحوامدية", "وحدة البدرشين", "وحدة أطفيح"],
+                "إدارة شمال الجيزة": ["وحدة كرداسة", "وحدة أوسيم", "وحدة أبو رواش"]
+            },
+            "الإسكندرية": {
+                "إدارة شرق الإسكندرية": ["وحدة المنتزه", "وحدة الرمل", "وحدة سيدي جابر"],
+                "إدارة غرب الإسكندرية": ["وحدة العجمي", "وحدة الدخيلة", "وحدة العامرية"],
+                "إدارة وسط الإسكندرية": ["وحدة اللبان", "وحدة الجمرك", "وحدة كرموز"],
+                "إدارة شمال الإسكندرية": ["وحدة المعمورة", "وحدة أبو قير", "وحدة النخيل"]
+            },
+            "الدقهلية": {
+                "إدارة المنصورة": ["وحدة المنصورة", "وحدة طلخا", "وحدة شربين"],
+                "إدارة دكرنس": ["وحدة دكرنس", "وحدة السنبلاوين", "وحدة الكردي"],
+                "إدارة أجا": ["وحدة أجا", "وحدة الزرقا", "وحدة صان الحجر"],
+                "إدارة المنزلة": ["وحدة المنزلة", "وحدة المطرية", "وحدة الجمالية"]
+            },
+            "الشرقية": {
+                "إدارة الزقازيق": ["وحدة الزقازيق", "وحدة منيا القمح", "وحدة بلبيس"],
+                "إدارة فاقوس": ["وحدة فاقوس", "وحدة الصالحية", "وحدة الحسينية"],
+                "إدارة أبو حماد": ["وحدة أبو حماد", "وحدة القنايات", "وحدة أولاد صقر"],
+                "إدارة ديرب نجم": ["وحدة ديرب نجم", "وحدة كفر صقر", "وحدة أبو كبير"]
+            }
+        };
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', function() {
+            // Register service worker
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('sw.js');
+            }
+
+            // Show loading screen then login form
+            setTimeout(() => {
+                document.getElementById('loadingScreen').style.display = 'none';
+                document.getElementById('loginForm').classList.remove('hidden');
+                lucide.createIcons();
+            }, 2000);
+
+            // Initialize event listeners
+            initializeEventListeners();
+            
+            // Load data from localStorage
+            loadStoredData();
+        });
+
+        function initializeEventListeners() {
+            // Login form
+            document.getElementById('loginFormElement').addEventListener('submit', handleLogin);
+            
+            // Logout
+            document.getElementById('logoutBtn').addEventListener('click', handleLogout);
+            
+            // Navigation
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const section = e.target.closest('.nav-btn').dataset.section;
+                    showSection(section);
+                });
+            });
+            
+            // Form builder
+            document.getElementById('createFormBtn').addEventListener('click', openFormBuilder);
+            document.getElementById('closeFormBuilder').addEventListener('click', closeFormBuilder);
+            document.getElementById('cancelFormBuilder').addEventListener('click', closeFormBuilder);
+            document.getElementById('saveForm').addEventListener('click', saveForm);
+            document.getElementById('addFieldBtn').addEventListener('click', addFormField);
+            
+            // Data entry
+            document.getElementById('formSelector').addEventListener('change', loadDataEntryForm);
+            
+            // Data view
+            document.getElementById('dataFormSelector').addEventListener('change', loadDataTable);
+            document.getElementById('exportDataBtn').addEventListener('click', exportData);
+            
+            // User management
+            document.getElementById('addUserBtn').addEventListener('click', openAddUserModal);
+            document.getElementById('closeAddUser').addEventListener('click', closeAddUserModal);
+            document.getElementById('cancelAddUser').addEventListener('click', closeAddUserModal);
+            document.getElementById('addUserForm').addEventListener('submit', addUser);
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value.trim();
+            const errorDiv = document.getElementById('loginError');
+            
+            // Clear previous errors
+            errorDiv.classList.add('hidden');
+            
+            if (!username || !password) {
+                showError('يرجى إدخال اسم المستخدم وكلمة المرور');
+                return;
+            }
+            
+            // Get users from localStorage
+            const users = JSON.parse(localStorage.getItem('users') || '[]');
+            
+            // Default admin user
+            if (username === 'admin' && password === 'admin123') {
+                currentUser = { username: 'admin', role: 'admin', fullName: 'المدير العام', active: true };
+                showDashboard();
+                return;
+            }
+            
+            // Check stored users
+            const user = users.find(u => u.username === username && u.password === password && u.active);
+            
+            if (user) {
+                currentUser = user;
+                showDashboard();
+            } else {
+                showError('اسم المستخدم أو كلمة المرور غير صحيحة');
+            }
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('loginError');
+            errorDiv.textContent = message;
+            errorDiv.classList.remove('hidden');
+        }
+
+        function showDashboard() {
+            document.getElementById('loginForm').classList.add('hidden');
+            document.getElementById('dashboard').classList.remove('hidden');
+            
+            // Update current user display
+            document.getElementById('currentUser').textContent = `${currentUser.fullName} (${currentUser.role === 'admin' ? 'مدير' : 'مستخدم'})`;
+            
+            // Show/hide admin-only sections
+            const isAdmin = currentUser.role === 'admin';
+            document.getElementById('formsNavBtn').style.display = isAdmin ? 'block' : 'none';
+            document.getElementById('usersNavBtn').style.display = isAdmin ? 'block' : 'none';
+            
+            // Show overview by default
+            showSection('overview');
+            updateOverviewStats();
+            
+            // Initialize icons
+            lucide.createIcons();
+        }
+
+        function handleLogout() {
+            currentUser = null;
+            document.getElementById('dashboard').classList.add('hidden');
+            document.getElementById('loginForm').classList.remove('hidden');
+            
+            // Clear form
+            document.getElementById('username').value = '';
+            document.getElementById('password').value = '';
+            document.getElementById('loginError').classList.add('hidden');
+        }
+
+        function showSection(sectionName) {
+            // Hide all sections
+            document.querySelectorAll('.section').forEach(section => {
+                section.classList.add('hidden');
+            });
+            
+            // Remove active state from nav buttons
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('border-blue-400', 'bg-gray-700');
+            });
+            
+            // Show selected section
+            const section = document.getElementById(sectionName + 'Section');
+            if (section) {
+                section.classList.remove('hidden');
+            }
+            
+            // Add active state to nav button
+            const navBtn = document.querySelector(`[data-section="${sectionName}"]`);
+            if (navBtn) {
+                navBtn.classList.add('border-blue-400', 'bg-gray-700');
+            }
+            
+            // Load section-specific data
+            switch(sectionName) {
+                case 'overview':
+                    updateOverviewStats();
+                    break;
+                case 'forms':
+                    loadFormsList();
+                    break;
+                case 'data-entry':
+                    loadFormSelector();
+                    break;
+                case 'data-view':
+                    loadDataFormSelector();
+                    break;
+                case 'users':
+                    loadUsersList();
+                    break;
+            }
+            
+            // Reinitialize icons
+            setTimeout(() => lucide.createIcons(), 100);
+        }
+
+        function updateOverviewStats() {
+            const forms = JSON.parse(localStorage.getItem('forms') || '[]');
+            const users = JSON.parse(localStorage.getItem('users') || '[]');
+            const records = JSON.parse(localStorage.getItem('formData') || '[]');
+            const offlineData = JSON.parse(localStorage.getItem('offlineData') || '[]');
+            
+            document.getElementById('formsCount').textContent = forms.length;
+            document.getElementById('usersCount').textContent = users.filter(u => u.active).length + 1; // +1 for admin
+            document.getElementById('recordsCount').textContent = records.length;
+            document.getElementById('offlineCount').textContent = offlineData.length;
+        }
+
+        function loadStoredData() {
+            // Initialize default users if not exists
+            if (!localStorage.getItem('users')) {
+                const defaultUsers = [
+                    {
+                        id: 'user1',
+                        username: 'user',
+                        password: 'user123',
+                        fullName: 'مستخدم تجريبي',
+                        role: 'user',
+                        active: true,
+                        createdAt: new Date().toISOString()
+                    }
+                ];
+                localStorage.setItem('users', JSON.stringify(defaultUsers));
+            }
+        }
+
+        // Form Builder Functions
+        function openFormBuilder(formId = null) {
+            editingFormId = formId;
+            document.getElementById('formBuilderModal').classList.remove('hidden');
+            
+            if (formId) {
+                // Load existing form for editing
+                const forms = JSON.parse(localStorage.getItem('forms') || '[]');
+                const form = forms.find(f => f.id === formId);
+                if (form) {
+                    document.getElementById('formName').value = form.name;
+                    document.getElementById('formDescription').value = form.description;
+                    
+                    // Load fields
+                    const fieldsContainer = document.getElementById('formFields');
+                    fieldsContainer.innerHTML = '';
+                    form.fields.forEach(field => {
+                        addFormField(field);
+                    });
+                }
+            } else {
+                // Clear form for new form
+                document.getElementById('formName').value = '';
+                document.getElementById('formDescription').value = '';
+                document.getElementById('formFields').innerHTML = '';
+            }
+            
+            lucide.createIcons();
+        }
+
+        function closeFormBuilder() {
+            document.getElementById('formBuilderModal').classList.add('hidden');
+            editingFormId = null;
+        }
+
+        function addFormField(fieldData = null) {
+            const fieldsContainer = document.getElementById('formFields');
+            const fieldId = fieldData ? fieldData.id : 'field_' + Date.now();
+            
+            const fieldDiv = document.createElement('div');
+            fieldDiv.className = 'border border-gray-200 rounded-lg p-4 bg-gray-50';
+            fieldDiv.dataset.fieldId = fieldId;
+            
+            fieldDiv.innerHTML = `
+                <div class="flex justify-between items-center mb-4">
+                    <h5 class="font-medium text-gray-900">حقل جديد</h5>
+                    <button type="button" class="text-red-600 hover:text-red-800 remove-field-btn">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">اسم الحقل</label>
+                        <input type="text" class="field-label w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" value="${fieldData ? fieldData.label : ''}">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">نوع الحقل</label>
+                        <select class="field-type w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            <option value="text" ${fieldData && fieldData.type === 'text' ? 'selected' : ''}>نص</option>
+                            <option value="textarea" ${fieldData && fieldData.type === 'textarea' ? 'selected' : ''}>نص طويل</option>
+                            <option value="number" ${fieldData && fieldData.type === 'number' ? 'selected' : ''}>رقم</option>
+                            <option value="email" ${fieldData && fieldData.type === 'email' ? 'selected' : ''}>بريد إلكتروني</option>
+                            <option value="tel" ${fieldData && fieldData.type === 'tel' ? 'selected' : ''}>هاتف</option>
+                            <option value="date" ${fieldData && fieldData.type === 'date' ? 'selected' : ''}>تاريخ</option>
+                            <option value="select" ${fieldData && fieldData.type === 'select' ? 'selected' : ''}>قائمة منسدلة</option>
+                            <option value="radio" ${fieldData && fieldData.type === 'radio' ? 'selected' : ''}>اختيار واحد</option>
+                            <option value="checkbox" ${fieldData && fieldData.type === 'checkbox' ? 'selected' : ''}>اختيار متعدد</option>
+                            <option value="file" ${fieldData && fieldData.type === 'file' ? 'selected' : ''}>ملف</option>
+                            <option value="location" ${fieldData && fieldData.type === 'location' ? 'selected' : ''}>موقع جغرافي</option>
+                            <option value="governorate" ${fieldData && fieldData.type === 'governorate' ? 'selected' : ''}>محافظة/إدارة/وحدة</option>
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">مطلوب</label>
+                        <select class="field-required w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            <option value="false" ${fieldData && !fieldData.required ? 'selected' : ''}>اختياري</option>
+                            <option value="true" ${fieldData && fieldData.required ? 'selected' : ''}>مطلوب</option>
+                        </select>
+                    </div>
+                    
+                    <div class="field-options-container" style="display: ${fieldData && ['select', 'radio', 'checkbox'].includes(fieldData.type) ? 'block' : 'none'}">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">الخيارات (كل خيار في سطر)</label>
+                        <textarea class="field-options w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" rows="3">${fieldData && fieldData.options ? fieldData.options.join('\n') : ''}</textarea>
+                    </div>
+                </div>
+            `;
+            
+            fieldsContainer.appendChild(fieldDiv);
+            
+            // Add event listeners
+            fieldDiv.querySelector('.remove-field-btn').addEventListener('click', () => {
+                fieldDiv.remove();
+            });
+            
+            fieldDiv.querySelector('.field-type').addEventListener('change', (e) => {
+                const optionsContainer = fieldDiv.querySelector('.field-options-container');
+                const showOptions = ['select', 'radio', 'checkbox'].includes(e.target.value);
+                optionsContainer.style.display = showOptions ? 'block' : 'none';
+            });
+            
+            lucide.createIcons();
+        }
+
+        function saveForm() {
+            const formName = document.getElementById('formName').value.trim();
+            const formDescription = document.getElementById('formDescription').value.trim();
+            
+            if (!formName) {
+                alert('يرجى إدخال اسم النموذج');
+                return;
+            }
+            
+            // Collect fields
+            const fields = [];
+            document.querySelectorAll('#formFields > div').forEach(fieldDiv => {
+                const fieldId = fieldDiv.dataset.fieldId;
+                const label = fieldDiv.querySelector('.field-label').value.trim();
+                const type = fieldDiv.querySelector('.field-type').value;
+                const required = fieldDiv.querySelector('.field-required').value === 'true';
+                const optionsText = fieldDiv.querySelector('.field-options').value.trim();
+                const options = optionsText ? optionsText.split('\n').map(o => o.trim()).filter(o => o) : [];
+                
+                if (label) {
+                    fields.push({
+                        id: fieldId,
+                        label,
+                        type,
+                        required,
+                        options
+                    });
+                }
+            });
+            
+            if (fields.length === 0) {
+                alert('يرجى إضافة حقل واحد على الأقل');
+                return;
+            }
+            
+            // Save form
+            const forms = JSON.parse(localStorage.getItem('forms') || '[]');
+            const formData = {
+                id: editingFormId || 'form_' + Date.now(),
+                name: formName,
+                description: formDescription,
+                fields: fields,
+                createdBy: currentUser.username,
+                createdAt: editingFormId ? forms.find(f => f.id === editingFormId).createdAt : new Date().toISOString(),
+                updatedAt: new Date().toISOString()
+            };
+            
+            if (editingFormId) {
+                const index = forms.findIndex(f => f.id === editingFormId);
+                forms[index] = formData;
+            } else {
+                forms.push(formData);
+            }
+            
+            localStorage.setItem('forms', JSON.stringify(forms));
+            
+            closeFormBuilder();
+            loadFormsList();
+            updateOverviewStats();
+            
+            alert('تم حفظ النموذج بنجاح');
+        }
+
+        function loadFormsList() {
+            const forms = JSON.parse(localStorage.getItem('forms') || '[]');
+            const container = document.getElementById('formsList');
+            
+            if (forms.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 bg-white rounded-xl shadow-sm border">
+                        <i data-lucide="file-text" class="w-16 h-16 text-gray-400 mx-auto mb-4"></i>
+                        <h3 class="text-lg font-medium text-gray-900 mb-2">لا توجد نماذج</h3>
+                        <p class="text-gray-600 mb-4">ابدأ بإنشاء نموذج جديد</p>
+                    </div>
+                `;
+            } else {
+                container.innerHTML = forms.map(form => `
+                    <div class="bg-white p-6 rounded-xl shadow-sm border">
+                        <div class="flex justify-between items-start">
+                            <div class="flex-1">
+                                <h3 class="text-lg font-semibold text-gray-900 mb-2">${form.name}</h3>
+                                <p class="text-gray-600 mb-4">${form.description}</p>
+                                <div class="flex items-center text-sm text-gray-500 space-x-4 space-x-reverse">
+                                    <span><i data-lucide="user" class="w-4 h-4 inline ml-1"></i>بواسطة: ${form.createdBy}</span>
+                                    <span><i data-lucide="calendar" class="w-4 h-4 inline ml-1"></i>${new Date(form.createdAt).toLocaleDateString('ar-EG')}</span>
+                                    <span><i data-lucide="list" class="w-4 h-4 inline ml-1"></i>${form.fields.length} حقل</span>
+                                </div>
+                            </div>
+                            <div class="flex space-x-2 space-x-reverse">
+                                <button onclick="openFormBuilder('${form.id}')" class="text-blue-600 hover:text-blue-800 p-2 rounded-lg hover:bg-blue-50 transition-colors">
+                                    <i data-lucide="edit" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="deleteForm('${form.id}')" class="text-red-600 hover:text-red-800 p-2 rounded-lg hover:bg-red-50 transition-colors">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            
+            lucide.createIcons();
+        }
+
+        function deleteForm(formId) {
+            if (confirm('هل أنت متأكد من حذف هذا النموذج؟ سيتم حذف جميع البيانات المرتبطة به.')) {
+                // Delete form
+                const forms = JSON.parse(localStorage.getItem('forms') || '[]');
+                const updatedForms = forms.filter(f => f.id !== formId);
+                localStorage.setItem('forms', JSON.stringify(updatedForms));
+                
+                // Delete related data
+                const formData = JSON.parse(localStorage.getItem('formData') || '[]');
+                const updatedFormData = formData.filter(d => d.formId !== formId);
+                localStorage.setItem('formData', JSON.stringify(updatedFormData));
+                
+                loadFormsList();
+                updateOverviewStats();
+                
+                alert('تم حذف النموذج بنجاح');
+            }
+        }
+
+        // Data Entry Functions
+        function loadFormSelector() {
+            const forms = JSON.parse(localStorage.getItem('forms') || '[]');
+            const selector = document.getElementById('formSelector');
+            
+            selector.innerHTML = '<option value="">-- اختر النموذج --</option>';
+            forms.forEach(form => {
+                selector.innerHTML += `<option value="${form.id}">${form.name}</option>`;
+            });
+        }
+
+        function loadDataEntryForm() {
+            const formId = document.getElementById('formSelector').value;
+            const container = document.getElementById('dataEntryForm');
+            
+            if (!formId) {
+                container.classList.add('hidden');
+                return;
+            }
+            
+            const forms = JSON.parse(localStorage.getItem('forms') || '[]');
+            const form = forms.find(f => f.id === formId);
+            
+            if (!form) {
+                container.classList.add('hidden');
+                return;
+            }
+            
+            currentForm = form;
+            
+            let formHTML = `
+                <h3 class="text-xl font-bold text-gray-900 mb-4">${form.name}</h3>
+                <p class="text-gray-600 mb-6">${form.description}</p>
+                <form id="dataEntryFormElement" class="space-y-6">
+            `;
+            
+            form.fields.forEach(field => {
+                formHTML += generateFieldHTML(field);
+            });
+            
+            formHTML += `
+                    <div class="flex justify-end space-x-4 space-x-reverse pt-6 border-t">
+                        <button type="button" onclick="clearDataEntryForm()" class="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+                            مسح
+                        </button>
+                        <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                            حفظ البيانات
+                        </button>
+                    </div>
+                </form>
+            `;
+            
+            container.innerHTML = formHTML;
+            container.classList.remove('hidden');
+            
+            // Add form submit handler
+            document.getElementById('dataEntryFormElement').addEventListener('submit', handleDataEntry);
+            
+            // Initialize special fields
+            initializeSpecialFields();
+            
+            lucide.createIcons();
+        }
+
+        function generateFieldHTML(field) {
+            let html = `<div class="form-field" data-field-id="${field.id}">`;
+            html += `<label class="block text-sm font-medium text-gray-700 mb-2">${field.label}${field.required ? ' *' : ''}</label>`;
+            
+            switch (field.type) {
+                case 'text':
+                case 'email':
+                case 'tel':
+                case 'number':
+                    html += `<input type="${field.type}" name="${field.id}" ${field.required ? 'required' : ''} class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">`;
+                    break;
+                    
+                case 'textarea':
+                    html += `<textarea name="${field.id}" ${field.required ? 'required' : ''} rows="4" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"></textarea>`;
+                    break;
+                    
+                case 'date':
+                    html += `<input type="date" name="${field.id}" ${field.required ? 'required' : ''} class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">`;
+                    break;
+                    
+                case 'select':
+                    html += `<select name="${field.id}" ${field.required ? 'required' : ''} class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">`;
+                    html += '<option value="">-- اختر --</option>';
+                    field.options.forEach(option => {
+                        html += `<option value="${option}">${option}</option>`;
+                    });
+                    html += '</select>';
+                    break;
+                    
+                case 'radio':
+                    html += '<div class="space-y-2">';
+                    field.options.forEach((option, index) => {
+                        html += `
+                            <label class="flex items-center">
+                                <input type="radio" name="${field.id}" value="${option}" ${field.required ? 'required' : ''} class="ml-2 text-blue-600 focus:ring-blue-500">
+                                <span class="text-sm text-gray-700">${option}</span>
+                            </label>
+                        `;
+                    });
+                    html += '</div>';
+                    break;
+                    
+                case 'checkbox':
+                    html += '<div class="space-y-2">';
+                    field.options.forEach((option, index) => {
+                        html += `
+                            <label class="flex items-center">
+                                <input type="checkbox" name="${field.id}[]" value="${option}" class="ml-2 text-blue-600 focus:ring-blue-500 rounded">
+                                <span class="text-sm text-gray-700">${option}</span>
+                            </label>
+                        `;
+                    });
+                    html += '</div>';
+                    break;
+                    
+                case 'file':
+                    html += `<input type="file" name="${field.id}" ${field.required ? 'required' : ''} multiple class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">`;
+                    break;
+                    
+                case 'location':
+                    html += `
+                        <div class="space-y-3">
+                            <div class="flex space-x-2 space-x-reverse">
+                                <input type="text" name="${field.id}_lat" placeholder="خط العرض" readonly class="flex-1 px-3 py-2 border border-gray-300 rounded-lg bg-gray-50">
+                                <input type="text" name="${field.id}_lng" placeholder="خط الطول" readonly class="flex-1 px-3 py-2 border border-gray-300 rounded-lg bg-gray-50">
+                                <button type="button" onclick="getCurrentLocation('${field.id}')" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">
+                                    <i data-lucide="map-pin" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                            <div id="${field.id}_status" class="text-sm text-gray-600"></div>
+                        </div>
+                    `;
+                    break;
+                    
+                case 'governorate':
+                    html += `
+                        <div class="space-y-3">
+                            <select name="${field.id}_governorate" ${field.required ? 'required' : ''} class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent governorate-select">
+                                <option value="">-- اختر المحافظة --</option>
+                            </select>
+                            <select name="${field.id}_administration" ${field.required ? 'required' : ''} class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent administration-select" disabled>
+                                <option value="">-- اختر الإدارة --</option>
+                            </select>
+                            <select name="${field.id}_unit" ${field.required ? 'required' : ''} class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent unit-select" disabled>
+                                <option value="">-- اختر الوحدة --</option>
+                            </select>
+                        </div>
+                    `;
+                    break;
+            }
+            
+            html += '</div>';
+            return html;
+        }
+
+        function initializeSpecialFields() {
+            // Initialize governorate selectors
+            const governorateSelects = document.querySelectorAll('.governorate-select');
+            governorateSelects.forEach(select => {
+                // Populate governorates
+                Object.keys(egyptianGovernorates).forEach(gov => {
+                    select.innerHTML += `<option value="${gov}">${gov}</option>`;
+                });
+                
+                // Add change handler
+                select.addEventListener('change', function() {
+                    const fieldContainer = this.closest('.form-field');
+                    const adminSelect = fieldContainer.querySelector('.administration-select');
+                    const unitSelect = fieldContainer.querySelector('.unit-select');
+                    
+                    // Reset and disable dependent selects
+                    adminSelect.innerHTML = '<option value="">-- اختر الإدارة --</option>';
+                    unitSelect.innerHTML = '<option value="">-- اختر الوحدة --</option>';
+                    adminSelect.disabled = true;
+                    unitSelect.disabled = true;
+                    
+                    if (this.value) {
+                        // Populate administrations
+                        const administrations = egyptianGovernorates[this.value];
+                        Object.keys(administrations).forEach(admin => {
+                            adminSelect.innerHTML += `<option value="${admin}">${admin}</option>`;
+                        });
+                        adminSelect.disabled = false;
+                    }
+                });
+            });
+            
+            // Initialize administration selectors
+            document.addEventListener('change', function(e) {
+                if (e.target.classList.contains('administration-select')) {
+                    const fieldContainer = e.target.closest('.form-field');
+                    const govSelect = fieldContainer.querySelector('.governorate-select');
+                    const unitSelect = fieldContainer.querySelector('.unit-select');
+                    
+                    // Reset unit select
+                    unitSelect.innerHTML = '<option value="">-- اختر الوحدة --</option>';
+                    unitSelect.disabled = true;
+                    
+                    if (e.target.value && govSelect.value) {
+                        // Populate units
+                        const units = egyptianGovernorates[govSelect.value][e.target.value];
+                        units.forEach(unit => {
+                            unitSelect.innerHTML += `<option value="${unit}">${unit}</option>`;
+                        });
+                        unitSelect.disabled = false;
+                    }
+                }
+            });
+        }
+
+        function getCurrentLocation(fieldId) {
+            const statusDiv = document.getElementById(fieldId + '_status');
+            const latInput = document.querySelector(`input[name="${fieldId}_lat"]`);
+            const lngInput = document.querySelector(`input[name="${fieldId}_lng"]`);
+            
+            if (!navigator.geolocation) {
+                statusDiv.textContent = 'الموقع الجغرافي غير مدعوم في هذا المتصفح';
+                statusDiv.className = 'text-sm text-red-600';
+                return;
+            }
+            
+            statusDiv.textContent = 'جاري تحديد الموقع...';
+            statusDiv.className = 'text-sm text-blue-600';
+            
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    latInput.value = position.coords.latitude.toFixed(6);
+                    lngInput.value = position.coords.longitude.toFixed(6);
+                    statusDiv.textContent = 'تم تحديد الموقع بنجاح';
+                    statusDiv.className = 'text-sm text-green-600';
+                },
+                function(error) {
+                    let message = 'فشل في تحديد الموقع';
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            message = 'تم رفض الإذن للوصول للموقع';
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            message = 'الموقع غير متاح';
+                            break;
+                        case error.TIMEOUT:
+                            message = 'انتهت مهلة تحديد الموقع';
+                            break;
+                    }
+                    statusDiv.textContent = message;
+                    statusDiv.className = 'text-sm text-red-600';
+                }
+            );
+        }
+
+        function handleDataEntry(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(e.target);
+            const data = {
+                id: 'record_' + Date.now(),
+                formId: currentForm.id,
+                formName: currentForm.name,
+                submittedBy: currentUser.username,
+                submittedAt: new Date().toISOString(),
+                data: {}
+            };
+            
+            // Process form data
+            currentForm.fields.forEach(field => {
+                switch (field.type) {
+                    case 'checkbox':
+                        const checkboxValues = formData.getAll(field.id + '[]');
+                        data.data[field.id] = checkboxValues;
+                        break;
+                        
+                    case 'file':
+                        const files = formData.getAll(field.id);
+                        data.data[field.id] = files.map(file => ({
+                            name: file.name,
+                            size: file.size,
+                            type: file.type,
+                            lastModified: file.lastModified
+                        }));
+                        break;
+                        
+                    case 'location':
+                        data.data[field.id] = {
+                            lat: formData.get(field.id + '_lat'),
+                            lng: formData.get(field.id + '_lng')
+                        };
+                        break;
+                        
+                    case 'governorate':
+                        data.data[field.id] = {
+                            governorate: formData.get(field.id + '_governorate'),
+                            administration: formData.get(field.id + '_administration'),
+                            unit: formData.get(field.id + '_unit')
+                        };
+                        break;
+                        
+                    default:
+                        data.data[field.id] = formData.get(field.id);
+                        break;
+                }
+            });
+            
+            // Save data
+            const existingData = JSON.parse(localStorage.getItem('formData') || '[]');
+            existingData.push(data);
+            localStorage.setItem('formData', JSON.stringify(existingData));
+            
+            // Check if offline and save to offline queue
+            if (!navigator.onLine) {
+                const offlineData = JSON.parse(localStorage.getItem('offlineData') || '[]');
+                offlineData.push(data);
+                localStorage.setItem('offlineData', JSON.stringify(offlineData));
+            }
+            
+            updateOverviewStats();
+            alert('تم حفظ البيانات بنجاح');
+            
+            // Clear form
+            clearDataEntryForm();
+        }
+
+        function clearDataEntryForm() {
+            document.getElementById('dataEntryFormElement').reset();
+            
+            // Reset special fields
+            document.querySelectorAll('.administration-select, .unit-select').forEach(select => {
+                select.innerHTML = select.classList.contains('administration-select') ? 
+                    '<option value="">-- اختر الإدارة --</option>' : 
+                    '<option value="">-- اختر الوحدة --</option>';
+                select.disabled = true;
+            });
+            
+            // Clear location fields
+            document.querySelectorAll('input[name$="_lat"], input[name$="_lng"]').forEach(input => {
+                input.value = '';
+            });
+            
+            document.querySelectorAll('[id$="_status"]').forEach(div => {
+                div.textContent = '';
+                div.className = 'text-sm text-gray-600';
+            });
+        }
+
+        // Data View Functions
+        function loadDataFormSelector() {
+            const forms = JSON.parse(localStorage.getItem('forms') || '[]');
+            const selector = document.getElementById('dataFormSelector');
+            
+            selector.innerHTML = '<option value="">-- اختر النموذج --</option>';
+            forms.forEach(form => {
+                selector.innerHTML += `<option value="${form.id}">${form.name}</option>`;
+            });
+        }
+
+        function loadDataTable() {
+            const formId = document.getElementById('dataFormSelector').value;
+            const container = document.getElementById('dataTable');
+            
+            if (!formId) {
+                container.innerHTML = '<div class="p-6 text-center text-gray-600">اختر نموذجاً لعرض البيانات</div>';
+                return;
+            }
+            
+            const forms = JSON.parse(localStorage.getItem('forms') || '[]');
+            const form = forms.find(f => f.id === formId);
+            const allData = JSON.parse(localStorage.getItem('formData') || '[]');
+            const formData = allData.filter(d => d.formId === formId);
+            
+            if (!form) {
+                container.innerHTML = '<div class="p-6 text-center text-gray-600">النموذج غير موجود</div>';
+                return;
+            }
+            
+            if (formData.length === 0) {
+                container.innerHTML = '<div class="p-6 text-center text-gray-600">لا توجد بيانات لهذا النموذج</div>';
+                return;
+            }
+            
+            // Filter data based on user role
+            const filteredData = currentUser.role === 'admin' ? 
+                formData : 
+                formData.filter(d => d.submittedBy === currentUser.username);
+            
+            if (filteredData.length === 0) {
+                container.innerHTML = '<div class="p-6 text-center text-gray-600">لا توجد بيانات متاحة لك</div>';
+                return;
+            }
+            
+            // Build table
+            let tableHTML = `
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">التاريخ</th>
+                                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">المُدخِل</th>
+            `;
+            
+            form.fields.forEach(field => {
+                tableHTML += `<th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">${field.label}</th>`;
+            });
+            
+            tableHTML += `
+                                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">إجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+            `;
+            
+            filteredData.forEach(record => {
+                tableHTML += `
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${new Date(record.submittedAt).toLocaleDateString('ar-EG')}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${record.submittedBy}</td>
+                `;
+                
+                form.fields.forEach(field => {
+                    let cellValue = record.data[field.id];
+                    
+                    switch (field.type) {
+                        case 'checkbox':
+                            cellValue = Array.isArray(cellValue) ? cellValue.join(', ') : '';
+                            break;
+                        case 'file':
+                            cellValue = Array.isArray(cellValue) ? cellValue.map(f => f.name).join(', ') : '';
+                            break;
+                        case 'location':
+                            cellValue = cellValue && cellValue.lat && cellValue.lng ? 
+                                `${cellValue.lat}, ${cellValue.lng}` : '';
+                            break;
+                        case 'governorate':
+                            cellValue = cellValue ? 
+                                `${cellValue.governorate} - ${cellValue.administration} - ${cellValue.unit}` : '';
+                            break;
+                        default:
+                            cellValue = cellValue || '';
+                            break;
+                    }
+                    
+                    tableHTML += `<td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${cellValue}</td>`;
+                });
+                
+                // Actions column
+                const canEdit = currentUser.role === 'admin' || record.submittedBy === currentUser.username;
+                tableHTML += `
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                        ${canEdit ? `
+                            <button onclick="editRecord('${record.id}')" class="text-blue-600 hover:text-blue-900 ml-3">
+                                <i data-lucide="edit" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="deleteRecord('${record.id}')" class="text-red-600 hover:text-red-900">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        ` : '<span class="text-gray-400">غير متاح</span>'}
+                    </td>
+                `;
+                
+                tableHTML += '</tr>';
+            });
+            
+            tableHTML += `
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            
+            container.innerHTML = tableHTML;
+            lucide.createIcons();
+        }
+
+        function editRecord(recordId) {
+            // This would open an edit modal - simplified for this demo
+            alert('ميزة التعديل ستكون متاحة قريباً');
+        }
+
+        function deleteRecord(recordId) {
+            if (confirm('هل أنت متأكد من حذف هذا السجل؟')) {
+                const allData = JSON.parse(localStorage.getItem('formData') || '[]');
+                const updatedData = allData.filter(d => d.id !== recordId);
+                localStorage.setItem('formData', JSON.stringify(updatedData));
+                
+                loadDataTable();
+                updateOverviewStats();
+                
+                alert('تم حذف السجل بنجاح');
+            }
+        }
+
+        function exportData() {
+            const formId = document.getElementById('dataFormSelector').value;
+            
+            if (!formId) {
+                alert('يرجى اختيار نموذج أولاً');
+                return;
+            }
+            
+            const forms = JSON.parse(localStorage.getItem('forms') || '[]');
+            const form = forms.find(f => f.id === formId);
+            const allData = JSON.parse(localStorage.getItem('formData') || '[]');
+            const formData = allData.filter(d => d.formId === formId);
+            
+            if (formData.length === 0) {
+                alert('لا توجد بيانات للتصدير');
+                return;
+            }
+            
+            // Filter data based on user role
+            const filteredData = currentUser.role === 'admin' ? 
+                formData : 
+                formData.filter(d => d.submittedBy === currentUser.username);
+            
+            // Create CSV content
+            let csvContent = '\uFEFF'; // BOM for UTF-8
+            
+            // Headers
+            const headers = ['التاريخ', 'المُدخِل'];
+            form.fields.forEach(field => headers.push(field.label));
+            csvContent += headers.join(',') + '\n';
+            
+            // Data rows
+            filteredData.forEach(record => {
+                const row = [
+                    new Date(record.submittedAt).toLocaleDateString('ar-EG'),
+                    record.submittedBy
+                ];
+                
+                form.fields.forEach(field => {
+                    let cellValue = record.data[field.id];
+                    
+                    switch (field.type) {
+                        case 'checkbox':
+                            cellValue = Array.isArray(cellValue) ? cellValue.join('; ') : '';
+                            break;
+                        case 'file':
+                            cellValue = Array.isArray(cellValue) ? cellValue.map(f => f.name).join('; ') : '';
+                            break;
+                        case 'location':
+                            cellValue = cellValue && cellValue.lat && cellValue.lng ? 
+                                `${cellValue.lat}; ${cellValue.lng}` : '';
+                            break;
+                        case 'governorate':
+                            cellValue = cellValue ? 
+                                `${cellValue.governorate}; ${cellValue.administration}; ${cellValue.unit}` : '';
+                            break;
+                        default:
+                            cellValue = cellValue || '';
+                            break;
+                    }
+                    
+                    // Escape commas and quotes
+                    if (typeof cellValue === 'string' && (cellValue.includes(',') || cellValue.includes('"'))) {
+                        cellValue = '"' + cellValue.replace(/"/g, '""') + '"';
+                    }
+                    
+                    row.push(cellValue);
+                });
+                
+                csvContent += row.join(',') + '\n';
+            });
+            
+            // Download file
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            link.setAttribute('href', url);
+            link.setAttribute('download', `${form.name}_${new Date().toISOString().split('T')[0]}.csv`);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // User Management Functions
+        function loadUsersList() {
+            const users = JSON.parse(localStorage.getItem('users') || '[]');
+            const container = document.getElementById('usersList');
+            
+            let tableHTML = `
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">اسم المستخدم</th>
+                                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">الاسم الكامل</th>
+                                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">النوع</th>
+                                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">الحالة</th>
+                                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">تاريخ الإنشاء</th>
+                                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">إجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+            `;
+            
+            // Add admin user
+            tableHTML += `
+                <tr class="hover:bg-gray-50">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">admin</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">المدير العام</td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-purple-100 text-purple-800">مدير</span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">نشط</span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">-</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        <span class="text-gray-400">غير متاح</span>
+                    </td>
+                </tr>
+            `;
+            
+            users.forEach(user => {
+                tableHTML += `
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${user.username}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${user.fullName}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${user.role === 'admin' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'}">
+                                ${user.role === 'admin' ? 'مدير' : 'مستخدم'}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${user.active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                                ${user.active ? 'نشط' : 'معطل'}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${new Date(user.createdAt).toLocaleDateString('ar-EG')}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                            <button onclick="toggleUserStatus('${user.id}')" class="text-${user.active ? 'red' : 'green'}-600 hover:text-${user.active ? 'red' : 'green'}-900 ml-3">
+                                <i data-lucide="${user.active ? 'user-x' : 'user-check'}" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="deleteUser('${user.id}')" class="text-red-600 hover:text-red-900">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+            
+            tableHTML += `
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            
+            container.innerHTML = tableHTML;
+            lucide.createIcons();
+        }
+
+        function openAddUserModal() {
+            document.getElementById('addUserModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeAddUserModal() {
+            document.getElementById('addUserModal').classList.add('hidden');
+            document.getElementById('addUserForm').reset();
+        }
+
+        function addUser(e) {
+            e.preventDefault();
+            
+            const username = document.getElementById('newUsername').value.trim();
+            const password = document.getElementById('newPassword').value.trim();
+            const fullName = document.getElementById('newFullName').value.trim();
+            const role = document.getElementById('newUserRole').value;
+            
+            if (!username || !password || !fullName) {
+                alert('يرجى ملء جميع الحقول المطلوبة');
+                return;
+            }
+            
+            // Check if username already exists
+            const users = JSON.parse(localStorage.getItem('users') || '[]');
+            if (users.some(u => u.username === username) || username === 'admin') {
+                alert('اسم المستخدم موجود بالفعل');
+                return;
+            }
+            
+            // Add new user
+            const newUser = {
+                id: 'user_' + Date.now(),
+                username,
+                password,
+                fullName,
+                role,
+                active: true,
+                createdAt: new Date().toISOString()
+            };
+            
+            users.push(newUser);
+            localStorage.setItem('users', JSON.stringify(users));
+            
+            closeAddUserModal();
+            loadUsersList();
+            updateOverviewStats();
+            
+            alert('تم إضافة المستخدم بنجاح');
+        }
+
+        function toggleUserStatus(userId) {
+            const users = JSON.parse(localStorage.getItem('users') || '[]');
+            const user = users.find(u => u.id === userId);
+            
+            if (user) {
+                user.active = !user.active;
+                localStorage.setItem('users', JSON.stringify(users));
+                loadUsersList();
+                updateOverviewStats();
+                
+                alert(`تم ${user.active ? 'تفعيل' : 'تعطيل'} المستخدم بنجاح`);
+            }
+        }
+
+        function deleteUser(userId) {
+            if (confirm('هل أنت متأكد من حذف هذا المستخدم؟ سيتم حذف جميع البيانات المرتبطة به.')) {
+                // Get user info before deletion
+                const users = JSON.parse(localStorage.getItem('users') || '[]');
+                const user = users.find(u => u.id === userId);
+                
+                if (user) {
+                    // Delete user
+                    const updatedUsers = users.filter(u => u.id !== userId);
+                    localStorage.setItem('users', JSON.stringify(updatedUsers));
+                    
+                    // Delete user's data
+                    const formData = JSON.parse(localStorage.getItem('formData') || '[]');
+                    const updatedFormData = formData.filter(d => d.submittedBy !== user.username);
+                    localStorage.setItem('formData', JSON.stringify(updatedFormData));
+                    
+                    loadUsersList();
+                    updateOverviewStats();
+                    
+                    alert('تم حذف المستخدم بنجاح');
+                }
+            }
+        }
+
+        // Offline support
+        window.addEventListener('online', function() {
+            console.log('متصل بالإنترنت');
+            syncOfflineData();
+        });
+
+        window.addEventListener('offline', function() {
+            console.log('غير متصل بالإنترنت');
+        });
+
+        function syncOfflineData() {
+            const offlineData = JSON.parse(localStorage.getItem('offlineData') || '[]');
+            
+            if (offlineData.length > 0) {
+                // In a real app, this would sync with a server
+                console.log('مزامنة البيانات المحفوظة محلياً:', offlineData.length, 'سجل');
+                
+                // Clear offline data after sync
+                localStorage.setItem('offlineData', JSON.stringify([]));
+                updateOverviewStats();
+            }
+        }
+    </script>
+</body>
+</html>
